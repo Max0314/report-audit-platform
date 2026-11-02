@@ -29,7 +29,29 @@ CQC单报告审核：四项基本字段、变更确认表、安全关键件清�
 不是全文或全部测试数据差异检查，也不提供 OCR 或 AI 图片理解。
 照片配对采用标题和顺序、缩略图像素差异，不代表器件语义识别；应对照原图复核。
 
-两个 CQC 功能不提供 AI 辅助分析。原有 Excel 智能审核继续使用 NeoFlow / `deepseek/deepseek-v4-pro`，配置和调用不变。
+两个 CQC 功能不提供 AI 辅助分析。原有 Excel 智能审核生产使用 NeoFlow / `openai/gpt-6-luna`（2026-11-02），由 `AI_MODEL` 配置；CQC 规则不受模型切换影响。
+
+## 2026-11-02：Luna 业务链路验收
+
+生产运行代码为 `eb5f928`，镜像 `report-audit-platform:prod`，镜像 ID 为
+`sha256:f67485c182b21861497815074c4471250de0c12ab8cb6c961549ae4cc0946f2b`。
+实际配置为 NeoFlow / `openai/gpt-6-luna`。未复现应用兼容故障，本次仅增强验收脚本并同步文档，
+提交同步后保留现有应用镜像，不为文档/主机验收脚本重建或重启服务。
+
+公网使用 `tests.cqc_fixtures.write_fixtures` 的合成 PDF/Excel 运行 `scripts/verify_cqc_live.py`：
+四入口、静态资源、登录与 CSRF、CQC 单报告/双报告规则、缺失资料警告、结果 OSS 归档、Excel 导出及用户隔离通过。
+Excel 上传解析、异步审核结果、真实模型审核和导出通过；聚合分析得到 3 条记录及箱线图。
+第二个受控样本将 Excel D2 改为“侧试报告中的电压正常（合成验收错字）”，
+使用 `--existing-only --expect-typo` 验证：真实审核检查 9 段文本，返回 1 个问题，
+准确定位 D2 并建议将“侧试”修正为“测试”，未将空结果或解析回退当作成功。
+最小 Excel 未提取标准测试项目，因此本轮未触发 AI 测试项分类分支，不宣称该分支已完成生产验收。
+
+两轮共清理本次 9 个合成 OSS 对象并撤销临时会话；原 Excel 任务结果按既有 24 小时内存缓存策略到期，
+未重启服务清缓存，未改写认证库或真实用户报告。未改 CQC 确定性规则，未发送通知。
+本地 `python -m compileall -q app health_check.py`、服务器 `docker compose config --quiet` 通过；
+容器 running/healthy，验收段无 Traceback、AI 检查失败或 AI 分类失败日志。
+未改业务代码，不重复运行历史全量单测。GitHub 使用现有 `origin`，无 GitLab remote。
+验收覆盖合成样本业务链路，不代替真实认证报告版式和专业判断准确率验收。
 
 ## 认证库上传与版本管理（2026-10-27）
 

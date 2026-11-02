@@ -20,7 +20,7 @@ AIGC:
 
 - **四项顶部入口**：智能报告审核 / 测数聚合分析 / CQC单报告审核 / CQC 双报告对比；原入口直接进入智能审核，所有功能页可返回硬件门户
 - **CQC 认证库**：独立授权账号从单报告审核页进入“认证库管理”，上传指定版式 Excel 按认证号增量新增/修改，未提及的记录保留，支持历史完整库回滚；库内未匹配项仅提示。授权使用 `CQC_LIBRARY_ADMIN_USER_IDS`，不继承或修改门户管理员权限
-- **AI 能力集成**：沿用 NeoFlow 的 DeepSeek V4 Pro，用于原有 Excel 智能审核；两个 CQC 功能仅进行规则检查，不调用模型
+- **AI 能力集成**：生产使用 NeoFlow 的 `openai/gpt-6-luna`（2026-11-02），用于原有 Excel 智能审核；两个 CQC 功能仅进行规则检查，不调用模型
 - **高度可拓展**：模块化设计、配置与代码分离
 - **私有持久化**：生产原文件写通到阿里云 OSS，本地卷只作解析缓存
 - **统一登录**：复用硬件门户的 `session_id` 会话和 CSRF 防护
@@ -31,7 +31,7 @@ AIGC:
 - 前端：HTML5 / CSS3 / Vanilla JavaScript (ES6+)
 - Excel处理：pandas / openpyxl
 - 数据可视化：Plotly.js
-- AI服务：DeepSeek API
+- AI服务：NeoFlow OpenAI 兼容接口，模型由服务端 `AI_MODEL` 配置
 
 ## 快速开始
 

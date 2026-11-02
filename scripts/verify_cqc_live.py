@@ -16,6 +16,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--base-url", required=True)
 parser.add_argument("--fixtures", required=True)
 parser.add_argument("--existing-only", action="store_true", help="只复验原 Excel 功能，跳过 CQC 规则检查")
+parser.add_argument("--expect-typo", action="store_true", help="合成 Excel D2 包含侧试错字时，验证真实 AI 返回对应修改建议")
 parser.add_argument("--pcb-library-file", help="明确指定要正式导入的认证库 Excel；不自动清理正式库")
 parser.add_argument("--check-library-permissions", action="store_true", help="验证独立授权名单、页面及管理 API，不变更认证库")
 parser.add_argument("--check-library-incremental", action="store_true", help="只重导当前库的一条记录，验证其余记录保留且不生成新版本")
@@ -275,6 +276,17 @@ print('SMOKE_JSON:'+json.dumps({'owner_hash':hashlib.sha256(str(key).encode()).h
         else:
             ai_result = result["details"]["ai_result"]
             check(ai_result.get("available") and not ai_result.get("error"), "existing real AI review")
+            check(ai_result.get("total_checked", 0) > 0 and bool(ai_result.get("summary")), "real AI checked report text")
+            if args.expect_typo:
+                check(any(issue.get("coordinate") == "D2" and "侧试" in issue.get("original", "")
+                          and "测试" in issue.get("suggestion", "") for issue in ai_result.get("issues", [])),
+                      "real AI identifies synthetic typo and correction at D2")
+            classification = result["details"].get("ai_classification", {})
+            if result["summary"].get("extracted_test_items", 0):
+                check(classification.get("available") and bool(classification.get("categories"))
+                      and "raw_result" not in classification, "real AI test item classification without fallback")
+            print("Synthetic review evidence: " + json.dumps({"checked_texts": ai_result["total_checked"],
+                  "issues": len(ai_result.get("issues", [])), "categories": len(classification.get("categories", {}))}), flush=True)
             code, body, _ = request(f"/api/v1/review/export/{task_id}", owner)
             check(code == 200 and body.startswith(b"PK"), "existing review export")
         check(request(f"/api/v1/{mode}/result/{task_id}", other)[0] == 404, "existing owner isolation " + mode)
