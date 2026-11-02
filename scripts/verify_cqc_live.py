@@ -17,6 +17,7 @@ parser.add_argument("--base-url", required=True)
 parser.add_argument("--fixtures", required=True)
 parser.add_argument("--existing-only", action="store_true", help="只复验原 Excel 功能，跳过 CQC 规则检查")
 parser.add_argument("--expect-typo", action="store_true", help="合成 Excel D2 包含侧试错字时，验证真实 AI 返回对应修改建议")
+parser.add_argument("--classification-only", action="store_true", help="仅补验含 Test Summary 的三项合成分类报告，不重复聚合分析")
 parser.add_argument("--pcb-library-file", help="明确指定要正式导入的认证库 Excel；不自动清理正式库")
 parser.add_argument("--check-library-permissions", action="store_true", help="验证独立授权名单、页面及管理 API，不变更认证库")
 parser.add_argument("--check-library-incremental", action="store_true", help="只重导当前库的一条记录，验证其余记录保留且不生成新版本")
@@ -259,7 +260,7 @@ print('SMOKE_JSON:'+json.dumps({'owner_hash':hashlib.sha256(str(key).encode()).h
         archived = container_python("report-audit-platform", "import json\nfrom app.storage import get_store\nd=get_store().get_bytes(" + repr(key) + ")\nprint('SMOKE_JSON:'+json.dumps({'archived':bool(d) and json.loads(d)['status']=='completed'}))")
         check(archived["archived"], "CQC OSS result " + mode)
     # 回归原有 Excel 功能，使用真实配置，不修改旧路由。
-    for mode in ("review", "analysis"):
+    for mode in (("review",) if args.classification_only else ("review", "analysis")):
         field = "file" if mode == "review" else "files"
         code, body, _ = upload(f"/api/v1/{mode}/upload", [(field, "synthetic.xlsx")], owner)
         check(code == 200, "existing " + mode + " upload")
@@ -282,9 +283,23 @@ print('SMOKE_JSON:'+json.dumps({'owner_hash':hashlib.sha256(str(key).encode()).h
                           and "测试" in issue.get("suggestion", "") for issue in ai_result.get("issues", [])),
                       "real AI identifies synthetic typo and correction at D2")
             classification = result["details"].get("ai_classification", {})
+            if args.classification_only:
+                check(result["summary"].get("extracted_test_items") == 3, "three synthetic standard items extracted")
             if result["summary"].get("extracted_test_items", 0):
                 check(classification.get("available") and bool(classification.get("categories"))
                       and "raw_result" not in classification, "real AI test item classification without fallback")
+            if args.classification_only:
+                # HDMI output can reasonably belong to signal testing or hardware functions.
+                expected = {"HDMI Output Signal Test": ("Baseband", "Hardware Functions"),
+                            "High Temperature Reliability Test": ("Reliability",),
+                            "Radiated Emissions EMC Test": ("EMC",)}
+                categories = classification["categories"]
+                check(classification.get("total") == 3 and not classification.get("unclassified"),
+                      "classification accounts for all synthetic items")
+                for item, allowed_categories in expected.items():
+                    check(any(any(category in name for category in allowed_categories) and item in value.get("items", [])
+                              and value.get("count") == len(value.get("items", []))
+                              for name, value in categories.items()), "classification semantic item " + item)
             print("Synthetic review evidence: " + json.dumps({"checked_texts": ai_result["total_checked"],
                   "issues": len(ai_result.get("issues", [])), "categories": len(classification.get("categories", {}))}), flush=True)
             code, body, _ = request(f"/api/v1/review/export/{task_id}", owner)

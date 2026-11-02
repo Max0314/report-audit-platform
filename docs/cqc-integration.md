@@ -44,9 +44,14 @@ Excel 上传解析、异步审核结果、真实模型审核和导出通过；�
 第二个受控样本将 Excel D2 改为“侧试报告中的电压正常（合成验收错字）”，
 使用 `--existing-only --expect-typo` 验证：真实审核检查 9 段文本，返回 1 个问题，
 准确定位 D2 并建议将“侧试”修正为“测试”，未将空结果或解析回退当作成功。
-最小 Excel 未提取标准测试项目，因此本轮未触发 AI 测试项分类分支，不宣称该分支已完成生产验收。
+补充 `Test Summary` 工作表：第一行列头、之后两行说明，再在 C 列写入
+`HDMI Output Signal Test`、`High Temperature Reliability Test`、`Radiated Emissions EMC Test`。
+以 `--existing-only --expect-typo --classification-only` 上传后，真实模型分类覆盖 3 项，
+分别归入硬件功能与性能、整机可靠性、EMC；没有未分类项或解析回退，类别计数与原项目名均匹配。
+HDMI 输出可归入基带信号或硬件功能，验收不把这两类的合理边界选择误报成业务失败。
+审核结果保存于现有任务缓存并从结果 API 返回，含 15 段已检查文本、1 个正确错字建议、3 个类别；导出和隔离通过。
 
-两轮共清理本次 9 个合成 OSS 对象并撤销临时会话；原 Excel 任务结果按既有 24 小时内存缓存策略到期，
+基础两轮及分类补验共清理本次 12 个合成 OSS 对象并撤销临时会话；原 Excel 任务结果按既有 24 小时内存缓存策略到期，
 未重启服务清缓存，未改写认证库或真实用户报告。未改 CQC 确定性规则，未发送通知。
 本地 `python -m compileall -q app health_check.py`、服务器 `docker compose config --quiet` 通过；
 容器 running/healthy，验收段无 Traceback、AI 检查失败或 AI 分类失败日志。
