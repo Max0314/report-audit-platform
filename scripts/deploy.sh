@@ -18,6 +18,12 @@ required=(
   STORAGE_BACKEND OSS_ENDPOINT OSS_BUCKET OSS_ACCESS_KEY_ID OSS_ACCESS_KEY_SECRET OSS_PREFIX
   HARDWARE_AUTH_ENABLED HARDWARE_AUTH_INTERNAL_URL HARDWARE_AUTH_INTERNAL_SECRET
 )
+if grep -Eq '^REPORT_REVIEW_ENABLED=true[[:space:]]*$' .env; then
+  required+=(
+    REPORT_REVIEW_MYSQL_HOST REPORT_REVIEW_MYSQL_DATABASE
+    REPORT_REVIEW_MYSQL_USER REPORT_REVIEW_MYSQL_PASSWORD
+  )
+fi
 for name in "${required[@]}"; do
   if ! grep -Eq "^${name}=.+" .env; then
     echo "部署失败：.env 中 ${name} 未配置" >&2

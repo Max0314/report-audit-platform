@@ -21,6 +21,8 @@ from app.auth import can_manage_library, require_library_admin
 from app.middleware import RateLimiter
 from app.auth import close_auth_client, hardware_auth_middleware, validate_auth_config
 from app.storage import check_storage_ready
+from report_review_web.config import Settings as ExternalReviewSettings
+from report_review_web.server import create_app as create_external_review_app
 
 logger = get_logger("main")
 
@@ -45,15 +47,24 @@ async def lifespan(app: FastAPI):
     await check_storage_ready()
     logger.info(f"配置加载完成，服务器端口: {settings.server.port}")
 
-    yield
-
-    await close_auth_client()
-    logger.info("应用关闭中...")
+    try:
+        if external_review is None:
+            yield
+        else:
+            async with external_review.router.lifespan_context(external_review):
+                yield
+    finally:
+        await close_auth_client()
+        logger.info("应用关闭中...")
 
 
 # 创建 FastAPI 应用
 _startup_settings = get_settings()
 _production = _startup_settings.server.env.lower() == "production"
+external_review = None
+if os.getenv("REPORT_REVIEW_ENABLED", "").lower() == "true":
+    public_prefix = _startup_settings.hardware_auth.public_prefix if _startup_settings.hardware_auth.enabled else ""
+    external_review = create_external_review_app(ExternalReviewSettings.load(public_prefix, _production))
 
 app = FastAPI(
     title="硬件研发部测试报告审核平台",
@@ -71,6 +82,8 @@ app.add_middleware(GZipMiddleware, minimum_size=500)
 
 # 报告服务不维护第二套账号，所有页面和 API 都复用 htmlsystm 的会话。
 app.middleware("http")(hardware_auth_middleware)
+if external_review is not None:
+    app.mount("/external-review", external_review, name="external-review")
 
 
 # ============ 静态文件缓存 ============
@@ -96,7 +109,8 @@ def _template_context(request: Request) -> dict:
     settings = get_settings()
     base_path = settings.hardware_auth.public_prefix.rstrip("/") if settings.hardware_auth.enabled else ""
     return {"request": request, "base_path": base_path,
-            "can_manage_library": can_manage_library(getattr(request.state, "hardware_user", {}))}
+            "can_manage_library": can_manage_library(getattr(request.state, "hardware_user", {})),
+            "external_review_enabled": external_review is not None}
 
 
 # ============ 页面路由 ============

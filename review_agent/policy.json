@@ -1,0 +1,20 @@
+{
+  "version": "2026-11-16.agent-neonet.1",
+  "company": {
+    "chinese": "四川长虹新网科技有限责任公司",
+    "english": "SICHUAN CHANGHONG NEONET TECHNOLOGIES CO., LTD",
+    "address_english": "35,East Mianxing Road,HighTech Park,Mianyang,Sichuan,China",
+    "address_chinese": "四川省绵阳市高新区绵兴东路35号",
+    "telephone": "0816-2410754"
+  },
+  "confirmation_names": ["四川长虹网络科技有限责任公司"],
+  "laboratories": ["四川启睿克科技有限公司", "四川卓尔检测技术有限公司"],
+  "suspicious_template_terms": ["盟创"],
+  "maximum_input_bytes": 209715200,
+  "maximum_uncompressed_bytes": 536870912,
+  "maximum_files": 150,
+  "maximum_pages": 1000,
+  "maximum_compression_ratio": 200,
+  "minimum_text_characters": 80,
+  "automatic_approval": false
+}

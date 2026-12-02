@@ -122,18 +122,19 @@ async def hardware_auth_middleware(request: Request, call_next):
     if request.method == "OPTIONS" or request.url.path in _PUBLIC_PATHS:
         return await call_next(request)
 
+    is_api = request.url.path.startswith(("/api/", "/external-review/api/"))
     user, available = await _verify(request.headers.get("cookie", ""))
     if not available:
         return JSONResponse({"detail": "硬件门户身份校验暂时不可用"}, status_code=503)
     if not user:
-        if request.url.path.startswith("/api/"):
+        if is_api:
             return JSONResponse({"detail": "未登录或会话已失效"}, status_code=401)
         auth = get_settings().hardware_auth
         target = quote(_external_path(request), safe="")
         return RedirectResponse(f"{auth.login_url}?redirect={target}", status_code=302)
 
     request.state.hardware_user = user
-    if request.method not in _SAFE_METHODS and request.url.path.startswith("/api/"):
+    if request.method not in _SAFE_METHODS and is_api:
         cookie_token = request.cookies.get("csrf_token", "")
         header_token = request.headers.get("X-CSRF-Token", "").strip()
         if not cookie_token or not header_token or not secrets.compare_digest(cookie_token, header_token):

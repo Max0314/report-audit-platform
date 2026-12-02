@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="app-base" content="__APP_BASE__">
+  <title>对外输出测试报告审批 · 硬件 AI 平台</title>
+  <link rel="stylesheet" href="__APP_BASE__assets/styles.css">
+  <script src="__APP_BASE__assets/app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="__APP_BASE__"><span class="brand-icon">✓</span><span><strong>对外输出测试报告审批</strong></span></a>
+    <button id="new-task" class="button primary">＋ 新建审核</button>
+    <div class="sidebar-heading"><span>最近任务</span><button id="refresh" class="icon-button" aria-label="刷新任务">↻</button></div>
+    <div id="task-list" class="task-list"></div>
+    <div class="sidebar-footer"><a class="text-button" href="__REPORT_HOME__">← 返回测试报告审核</a></div>
+  </aside>
+  <main>
+    <header class="topbar"><div><span>审核工作台</span><span class="divider">/</span><strong id="breadcrumb">概览</strong></div><div class="user-area"><span id="current-user"></span></div></header>
+    <div id="workspace" hidden>
+      <section id="home-view" class="page">
+        <div class="page-heading"><div><h1>报告预审与人工复核</h1><p>上传测试资料，核对公司信息、数据逻辑与报告一致性。<br>工具定位问题，测试人员确认结论。</p></div><span class="heading-mark">⌖<small>原件只读</small></span></div>
+        <div class="intro-grid">
+          <section class="card upload-card">
+            <div class="card-heading"><span class="step">01</span><div><h2>上传资料并开始审核</h2><p>支持单层ZIP中的PDF，或多份PDF</p></div></div>
+            <form id="upload-form">
+              <div class="form-grid"><label>任务名称<input id="title" maxlength="100" placeholder="例如：HX6-6ga DVT 对外资料"></label><label>本次产品型号<input id="product-model" maxlength="100" placeholder="可留空，不强制指定型号"></label></div>
+              <input id="file-input" type="file" accept=".pdf,.zip" multiple hidden>
+              <button type="button" id="dropzone" class="dropzone"><span class="upload-mark">↑</span><strong>拖入文件，或点击选择</strong><small>最多20个文件，总大小不超过200MB</small><span class="file-tags">ZIP <span>PDF</span></span></button>
+              <div id="files" class="selected-files"></div>
+              <div class="mode-row"><label class="radio-label"><input type="radio" name="mode" value="rules" checked> 规则审核<span>无需模型API</span></label><label class="radio-label" id="semantic-option"><input type="radio" name="mode" value="semantic"> 规则＋模型语义<span id="model-availability">管理员配置后启用</span></label></div>
+              <label id="consent-row" class="checkbox-label" hidden><input type="checkbox" id="model-consent">我确认报告文字将发送到管理员配置的模型服务，AI建议仍需人工复核。</label>
+              <div id="upload-progress" hidden><progress id="upload-meter" max="100" value="0"></progress><p id="upload-status"></p></div>
+              <div class="upload-actions"><span>原件保留哈希，结果单独保存</span><button class="button primary" id="submit-task">开始审核 →</button></div>
+            </form>
+          </section>
+          <section class="card policy-card">
+            <div class="card-heading"><span class="step">02</span><div><h2>公司信息核对基准</h2><p>区分主公司、检测机构和设备厂家</p></div></div>
+            <strong class="company">四川长虹新网科技有限责任公司</strong>
+            <dl><dt>英文名称</dt><dd>SICHUAN CHANGHONG NEONET TECHNOLOGIES CO., LTD</dd><dt>英文地址</dt><dd>35,East Mianxing Road,HighTech Park,Mianyang,Sichuan,China</dd><dt>中文地址</dt><dd>四川省绵阳市高新区绵兴东路35号</dd><dt>电话</dt><dd>0816-2410754</dd></dl>
+            <div class="notice amber"><strong>“网络科技”必须提出核对问题</strong><p>不默认通过、不自动替换原文，交由测试人员确认。</p></div>
+            <div class="scope"><strong>审核范围说明</strong><p>当前规则覆盖名称、型号、版本、编号和部分数据判定；扫描图像不含自动OCR。复杂规格和实验真实性仍需人工判断。</p></div>
+          </section>
+        </div>
+        <section class="recent"><div class="section-heading"><h2>审核任务</h2><span>只有当前账号的任务可见</span></div><div id="recent-jobs"></div></section>
+      </section>
+      <section id="detail-view" class="page" hidden>
+        <div class="detail-heading"><div><div class="eyebrow" id="job-id"></div><h1 id="job-title"></h1><p id="job-meta"></p></div><div class="detail-actions"><button id="back-home" class="button secondary">返回</button><button id="export" class="button primary" hidden>↓ 导出结果包</button></div></div>
+        <section id="processing" class="card processing" hidden><div class="processing-heading"><span class="spinner"></span><div><h2 id="stage"></h2><p id="stage-note"></p></div><button id="cancel" class="text-button danger" hidden>取消任务</button><button id="delete-terminal" class="text-button danger" hidden>删除任务</button></div><progress id="job-progress" value="20" max="100"></progress><p>接收资料 → 安全解析 → 规则与可选模型 → 生成结果 → 人工确认</p></section>
+        <div id="results" hidden>
+          <div class="notice amber" id="coverage"></div>
+          <div class="stats"><div><span>PDF报告</span><strong id="stat-documents"></strong><small id="stat-pages"></small></div><div><span>红色提示</span><strong class="red-text" id="stat-red"></strong><small>优先核对，不等于产品已判不合格</small></div><div><span>黄色提示</span><strong class="amber-text" id="stat-yellow"></strong><small>差异、证据或覆盖需人工核验</small></div><div><span>未复核</span><strong id="stat-pending"></strong><small>自动结果与人工意见分开保留</small></div></div>
+          <div class="review-grid">
+            <section class="card issue-panel">
+              <div class="tabbar"><button class="tab active" id="issues-tab">问题清单</button><button class="tab" id="documents-tab">全部文档</button></div>
+              <div id="issues-area"><div class="filters"><input type="search" id="search" placeholder="搜索问题、文件或原文" aria-label="搜索问题"><select id="risk-filter" aria-label="风险等级"><option value="">全部等级</option><option value="red">红色</option><option value="yellow">黄色</option><option value="blue">蓝色</option></select><label class="checkbox-label"><input id="pending-only" type="checkbox">只看未复核</label></div><div id="issues-list" class="issues-list"></div></div>
+              <div id="documents-list" class="documents-list" hidden></div>
+              <div class="panel-footer">页码为PDF文件页码。图片缺口需要查看原页，不以解析成功代替图像审核。</div>
+            </section>
+            <section class="card evidence-panel">
+              <div class="section-heading"><h2>原文依据与人工复核</h2><span>原件只读</span></div>
+              <div id="empty-evidence" class="empty"><span>⌖</span><strong>选择左侧问题或文档</strong><p>查看依据、原页和提取文字，再记录复核意见。</p></div>
+              <div id="evidence-content" hidden>
+                <div id="issue-info"></div>
+                <div class="page-controls"><label>证据文档<select id="preview-document"></select></label><div class="page-navigation"><button id="prev-page" class="icon-button" aria-label="上一页">←</button><label>PDF 第 <input id="page-number" type="number" min="1" value="1"> 页 <span id="total-pages"></span></label><button id="next-page" class="icon-button" aria-label="下一页">→</button></div><div class="preview-tabs"><button id="show-image" class="text-button active">原页图像</button><button id="show-text" class="text-button">提取文字</button></div><div class="preview"><img id="page-image" alt="原始PDF页预览" hidden><pre id="page-text" hidden></pre><p id="preview-message"></p></div><p class="preview-caption" id="preview-caption">图像仅供人工核对，未执行自动OCR。</p></div>
+                <form id="review-form" class="review-form"><h3>记录人工复核</h3><label>复核状态<select id="review-decision"><option>未复核</option><option>确认问题</option><option>待补资料</option><option>不适用/误报</option><option>已人工核对</option></select></label><label>备注 / 核对依据<textarea id="review-note" maxlength="2000" rows="3" placeholder="标记误报或已核对时，至少填写5个字的依据。"></textarea></label><button class="button primary" id="save-review">保存复核记录</button><p id="review-record"></p><p>复核人员使用当前登录账号；不修改Agent原结论、不自动签发。</p></form>
+              </div>
+            </section>
+          </div>
+          <div class="bottom-actions"><button id="export-csv" class="text-button">导出问题与复核CSV</button><button id="export-json" class="text-button">导出完整JSON</button><button id="delete-job" class="text-button danger">删除任务及原件</button></div>
+        </div>
+      </section>
+    </div>
+    <footer>NeoCoder 硬件资料审核工具 · 规则定位，人工判断 · 企业资料仅按服务器配置处理</footer>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

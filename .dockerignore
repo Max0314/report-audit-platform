@@ -25,3 +25,4 @@ data/archive/*
 !data/archive/.gitkeep
 
 data/library-development/
+data/external-review/
